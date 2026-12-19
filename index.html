@@ -1992,7 +1992,7 @@
   // =========================================================
   // MediaPipe Hands Gesture Mode (Open Palm / Pinch Grab / Fist)
   // =========================================================
-  const localLibrary = "assets/mediapipe/";
+  const localLibrary = new URL("assets/mediapipe/", location.href).href;
   const cdnLibrary = "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/";
   let activeLibrary = localLibrary;
   let scriptPromise = null;
@@ -2335,11 +2335,11 @@
       preview.srcObject = stream;
       previewWrap.hidden = false;
       gestureBadge.textContent = "加载中";
-      setCameraUI(true, "关闭手势", "正在加载手势模型…");
+      setCameraUI(true, "关闭手势", "首次加载手势模型（约 12MB），请稍候…");
 
       current.timeout = setTimeout(() => {
-        if (current === session) stopCamera("手势模型加载超时，请重试");
-      }, 24000);
+        if (current === session) stopCamera("手势模型加载超时，可再点一次重试");
+      }, 60000);
 
       await preview.play();
       if (current !== session) return;
