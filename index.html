@@ -1307,7 +1307,95 @@
   let currentTrack = null;
   let lastTrackId = -1;
   let audioBlocked = false;
+  let audioLoading = false;
   let seekingAudio = false;
+
+  // Smart in-memory Blob cache + background shuffle-queue prefetcher
+  const audioBlobCache = new Map();
+  const audioInFlight = new Map();
+  let bgPrefetchStarted = false;
+
+  function ensureShuffleQueue() {
+    if (shuffleQueue.length) return;
+    shuffleQueue = TRACK_LIST.slice();
+    for (let i = shuffleQueue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = shuffleQueue[i];
+      shuffleQueue[i] = shuffleQueue[j];
+      shuffleQueue[j] = tmp;
+    }
+    if (shuffleQueue.length > 1 && shuffleQueue[shuffleQueue.length - 1].id === lastTrackId) {
+      const swap = shuffleQueue[0];
+      shuffleQueue[0] = shuffleQueue[shuffleQueue.length - 1];
+      shuffleQueue[shuffleQueue.length - 1] = swap;
+    }
+  }
+
+  function prefetchTrack(track) {
+    if (!track || audioBlobCache.has(track.src)) return Promise.resolve();
+    if (audioInFlight.has(track.src)) return audioInFlight.get(track.src);
+    if (location.protocol === "file:" || !window.fetch || !window.URL || !URL.createObjectURL) {
+      return Promise.resolve();
+    }
+    const p = fetch(track.src, { cache: "force-cache" })
+      .then(resp => {
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        return resp.arrayBuffer();
+      })
+      .then(buf => {
+        const blob = new Blob([buf], { type: "audio/mpeg" });
+        audioBlobCache.set(track.src, URL.createObjectURL(blob));
+      })
+      .catch(() => {})
+      .finally(() => {
+        audioInFlight.delete(track.src);
+      });
+    audioInFlight.set(track.src, p);
+    return p;
+  }
+
+  function prefetchUpcoming(count = 2) {
+    ensureShuffleQueue();
+    const list = [];
+    for (let i = 1; i <= Math.min(count, shuffleQueue.length); i++) {
+      list.push(shuffleQueue[shuffleQueue.length - i]);
+    }
+    list.forEach(t => prefetchTrack(t));
+  }
+
+  function startBackgroundAudioWarmup() {
+    if (bgPrefetchStarted || location.protocol === "file:") return;
+    bgPrefetchStarted = true;
+    ensureShuffleQueue();
+
+    // Build priority order: next upcoming tracks in shuffleQueue first, then the rest
+    const ordered = shuffleQueue.slice().reverse();
+    for (let i = 0; i < TRACK_LIST.length; i++) {
+      if (!ordered.includes(TRACK_LIST[i])) ordered.push(TRACK_LIST[i]);
+    }
+
+    let cursor = 0;
+    function pump() {
+      if (cursor >= ordered.length) return;
+      if (document.hidden || audioLoading) {
+        setTimeout(pump, 900);
+        return;
+      }
+      const next = ordered[cursor++];
+      if (audioBlobCache.has(next.src)) {
+        pump();
+        return;
+      }
+      prefetchTrack(next).finally(() => {
+        setTimeout(pump, 180);
+      });
+    }
+    // Kick off first 2 upcoming tracks gently after tree + thumbnails settle
+    setTimeout(() => {
+      pump();
+      setTimeout(pump, 450);
+    }, 1100);
+  }
 
   function unlockAudio() {
     if (audioUnlocked) return;
@@ -1338,22 +1426,10 @@
   }
 
   function nextRandomTrack() {
-    if (!shuffleQueue.length) {
-      shuffleQueue = TRACK_LIST.slice();
-      for (let i = shuffleQueue.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const tmp = shuffleQueue[i];
-        shuffleQueue[i] = shuffleQueue[j];
-        shuffleQueue[j] = tmp;
-      }
-      if (shuffleQueue.length > 1 && shuffleQueue[shuffleQueue.length - 1].id === lastTrackId) {
-        const swap = shuffleQueue[0];
-        shuffleQueue[0] = shuffleQueue[shuffleQueue.length - 1];
-        shuffleQueue[shuffleQueue.length - 1] = swap;
-      }
-    }
+    ensureShuffleQueue();
     const chosen = shuffleQueue.pop();
     lastTrackId = chosen.id;
+    ensureShuffleQueue();
     return chosen;
   }
 
@@ -1365,13 +1441,16 @@
   }
 
   function syncAudioUI() {
-    const playing = !audioEl.paused && !audioEl.ended && !!currentTrack;
+    const playing = !audioEl.paused && !audioEl.ended && !!currentTrack && !audioLoading;
     audioDock.classList.toggle("is-playing", playing);
-    iconPlay.hidden = playing;
-    iconPause.hidden = !playing;
+    iconPlay.hidden = playing || audioLoading;
+    iconPause.hidden = !(playing || audioLoading);
     if (audioBlocked && !playing) {
       audioToggleLabel.textContent = "点此播音";
       audioToggleBtn.classList.add("needs-tap");
+    } else if (audioLoading) {
+      audioToggleLabel.textContent = "加载中";
+      audioToggleBtn.classList.remove("needs-tap");
     } else {
       audioToggleLabel.textContent = playing ? "暂停" : "播放";
       audioToggleBtn.classList.remove("needs-tap");
@@ -1380,7 +1459,9 @@
       ? audioEl.duration
       : (currentTrack ? currentTrack.duration : 0);
     const cur = Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : 0;
-    trackSubEl.textContent = formatTime(cur) + " / " + formatTime(dur);
+    trackSubEl.textContent = audioLoading
+      ? ("加载留声中… · " + formatTime(dur))
+      : (formatTime(cur) + " / " + formatTime(dur));
     const pct = dur > 0 ? clamp((cur / dur) * 100, 0, 100) : 0;
     audioProgress.style.width = pct.toFixed(1) + "%";
     progressWrap.setAttribute("aria-valuenow", String(Math.round(pct)));
@@ -1388,37 +1469,83 @@
 
   function playRandomTrack() {
     const track = nextRandomTrack();
+    const cachedUrl = audioBlobCache.get(track.src);
     currentTrack = track;
     audioBlocked = false;
+    audioLoading = !cachedUrl;
     trackTitleEl.textContent = track.title;
     audioEl.muted = false;
-    audioEl.src = track.src;
+    audioEl.src = cachedUrl || track.src;
     audioEl.currentTime = 0;
     syncAudioUI();
+
     const playPromise = audioEl.play();
     if (playPromise && typeof playPromise.then === "function") {
       playPromise.then(() => {
         audioUnlocked = true;
         audioBlocked = false;
+        if (audioEl.readyState >= 3) audioLoading = false;
         syncAudioUI();
       }).catch(() => {
-        audioBlocked = true;
-        syncAudioUI();
+        // Fallback if blob URL ever fails on an edge browser
+        if (cachedUrl && modalOpen && currentTrack === track) {
+          audioEl.src = track.src;
+          audioEl.play().then(() => {
+            audioUnlocked = true;
+            audioBlocked = false;
+            audioLoading = false;
+            syncAudioUI();
+          }).catch(() => {
+            audioLoading = false;
+            audioBlocked = true;
+            syncAudioUI();
+          });
+        } else {
+          audioLoading = false;
+          audioBlocked = true;
+          syncAudioUI();
+        }
       });
     }
+
+    // Keep the next 2 tracks warm in memory for instant next click
+    setTimeout(() => prefetchUpcoming(2), cachedUrl ? 120 : 800);
+    return !!cachedUrl;
   }
 
   function stopAudio() {
     audioEl.pause();
     audioBlocked = false;
+    audioLoading = false;
     syncAudioUI();
   }
 
   audioEl.addEventListener("timeupdate", () => {
+    if (audioLoading && audioEl.currentTime > 0) audioLoading = false;
     if (!seekingAudio) syncAudioUI();
   });
+  audioEl.addEventListener("waiting", () => {
+    if (modalOpen && currentTrack && !audioEl.paused) {
+      audioLoading = true;
+      syncAudioUI();
+    }
+  });
+  audioEl.addEventListener("playing", () => {
+    audioLoading = false;
+    audioBlocked = false;
+    syncAudioUI();
+  });
+  audioEl.addEventListener("canplay", () => {
+    if (!audioEl.paused) {
+      audioLoading = false;
+      syncAudioUI();
+    }
+  });
   audioEl.addEventListener("play", syncAudioUI);
-  audioEl.addEventListener("pause", syncAudioUI);
+  audioEl.addEventListener("pause", () => {
+    audioLoading = false;
+    syncAudioUI();
+  });
   audioEl.addEventListener("loadedmetadata", syncAudioUI);
   audioEl.addEventListener("ended", () => {
     if (modalOpen) {
@@ -1496,32 +1623,44 @@
       ? "已用手势抓出回忆 · 握拳或轻点空白处收回"
       : "每次点开随机抽取一段星光留声";
 
-    // Instant thumbnail first, then crisp Retina full-res swap
+    // Pause Jingle Bells BGM immediately and start random photo track synchronously first (iOS Safari safe)
+    pauseBgmForPhoto();
+    const audioWasCached = playRandomTrack();
+
+    // Instant thumbnail first, then crisp Retina full-res swap (defer slightly if audio is still streaming cold)
     modalPhoto.src = node.thumb;
-    const fullImg = preloadFull(node);
     const targetSrc = node.full;
-    if (fullImg.complete && fullImg.naturalWidth > 0) {
-      modalPhoto.src = targetSrc;
+    const loadFullNow = () => {
+      if (!modalOpen || activePhotoIndex !== idx) return;
+      const fullImg = preloadFull(node);
+      if (fullImg.complete && fullImg.naturalWidth > 0) {
+        modalPhoto.src = targetSrc;
+      } else {
+        fullImg.onload = () => {
+          if (modalOpen && activePhotoIndex === idx) {
+            modalPhoto.src = targetSrc;
+          }
+        };
+      }
+    };
+    if (audioWasCached || fullImageCache.has(targetSrc)) {
+      loadFullNow();
     } else {
-      fullImg.onload = () => {
-        if (modalOpen && activePhotoIndex === idx) {
-          modalPhoto.src = targetSrc;
-        }
-      };
+      setTimeout(loadFullNow, 300);
     }
 
-    // Preload neighbors gently
-    preloadFull(photoNodes[(idx + 1) % photoNodes.length]);
-    preloadFull(photoNodes[(idx - 1 + photoNodes.length) % photoNodes.length]);
+    // Preload neighbors gently after active media settles
+    setTimeout(() => {
+      if (modalOpen && activePhotoIndex === idx) {
+        preloadFull(photoNodes[(idx + 1) % photoNodes.length]);
+        preloadFull(photoNodes[(idx - 1 + photoNodes.length) % photoNodes.length]);
+      }
+    }, audioWasCached ? 450 : 1200);
 
     modalEl.classList.add("is-open");
     modalEl.setAttribute("aria-hidden", "false");
     modalCard.style.transform = "";
     modalCard.style.opacity = "";
-
-    // Pause Jingle Bells BGM immediately and start random photo track synchronously (iOS Safari safe)
-    pauseBgmForPhoto();
-    playRandomTrack();
   }
 
   function closePhotoModal() {
@@ -2656,6 +2795,7 @@
   // Attempt soft autoplay after all state is initialized; on iPhone Safari starts on first tap
   window.addEventListener("pointerdown", handleFirstGesture, { passive: true });
   startBgm(true);
+  startBackgroundAudioWarmup();
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
