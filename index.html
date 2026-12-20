@@ -65,7 +65,11 @@
     text-align: center;
     pointer-events: none;
     z-index: 3;
-    padding: 0 86px;
+    padding: 0 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
   }
   .seal {
     display: inline-flex;
@@ -81,6 +85,71 @@
     width: 24px;
     height: 1px;
     background: linear-gradient(90deg, transparent, rgba(232, 200, 134, 0.65), transparent);
+  }
+  #scatter-quote {
+    pointer-events: none;
+    position: relative;
+    margin-top: 2px;
+    padding: 4px 14px;
+    max-width: 100%;
+    opacity: 0;
+    transition: opacity 500ms ease;
+  }
+  #scatter-quote.is-visible {
+    opacity: 1;
+  }
+  .quote-line {
+    margin: 0;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.28em;
+    white-space: nowrap;
+    font-family: "Baskerville", "Didot", "Palatino Linotype", "Palatino", "Georgia", "Times New Roman", serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: clamp(18px, 5vw, 24px);
+    line-height: 1.25;
+    letter-spacing: 0.04em;
+    filter: drop-shadow(0 0 10px rgba(255, 214, 122, 0.42)) drop-shadow(0 2px 12px rgba(0, 0, 0, 0.6));
+    animation: quoteFloat 4.8s ease-in-out infinite;
+  }
+  .q-word {
+    display: inline-block;
+    background: linear-gradient(110deg, #fff8e6 0%, var(--accent) 36%, #ffffff 52%, var(--accent) 72%, #fff3d2 100%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+    filter: blur(5px);
+    transition:
+      opacity 420ms ease,
+      transform 460ms ease,
+      filter 420ms ease;
+    animation: quoteShimmer 6.5s ease-in-out infinite;
+  }
+  #scatter-quote.is-visible .q-word {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+    transition:
+      opacity 880ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 115ms),
+      transform 960ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 115ms),
+      filter 820ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 115ms);
+  }
+  @keyframes quoteFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3.5px); }
+  }
+  @keyframes quoteShimmer {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .quote-line, .q-word { animation: none; }
   }
 
   #preview-wrap {
@@ -155,7 +224,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 7px;
     max-width: 100%;
   }
   button {
@@ -168,12 +237,12 @@
     border: 1px solid rgba(229, 198, 138, 0.36);
     border-radius: 13px;
     height: 46px;
-    min-width: 46px;
-    padding: 0 13px;
+    min-width: 44px;
+    padding: 0 11px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 5px;
     cursor: pointer;
     touch-action: manipulation;
     backdrop-filter: blur(12px);
@@ -187,11 +256,24 @@
     border-color: #f8de9f;
     color: #0b1920;
   }
-  button svg { width: 18px; height: 18px; flex: none; }
-  #camera { min-width: 108px; }
-  #scatter-btn { min-width: 98px; }
-  #color { color: #ffd278; padding: 0 12px; }
-  #reset { padding: 0 12px; }
+  button svg { width: 17px; height: 17px; flex: none; }
+  #camera { min-width: 100px; }
+  #scatter-btn { min-width: 96px; }
+  #bgm-btn { padding: 0 11px; color: #ffd98a; }
+  #bgm-btn.is-playing {
+    border-color: rgba(255, 217, 138, 0.72);
+    box-shadow: 0 0 16px rgba(255, 211, 122, 0.22);
+  }
+  #bgm-btn[aria-pressed="false"] {
+    color: rgba(215, 224, 222, 0.56);
+  }
+  #bgm-btn[aria-pressed="true"] {
+    background: rgba(243, 210, 140, 0.18);
+    border-color: rgba(248, 222, 159, 0.65);
+    color: #ffe099;
+  }
+  #color { color: #ffd278; padding: 0 11px; }
+  #reset { padding: 0 11px; }
 
   #status {
     margin: 0;
@@ -496,12 +578,15 @@
   }
 
   @media (max-width: 375px) {
-    button { height: 44px; min-width: 44px; font-size: 12px; padding: 0 10px; }
-    #camera { min-width: 98px; }
-    #scatter-btn { min-width: 88px; }
+    .controls { gap: 5px; }
+    button { height: 42px; min-width: 40px; font-size: 12px; padding: 0 9px; }
+    #camera { min-width: 90px; }
+    #scatter-btn { min-width: 86px; }
   }
   @media (orientation: landscape) and (max-height: 500px) {
-    header { text-align: left; left: max(18px, var(--safe-left)); right: auto; padding: 0; }
+    header { text-align: left; align-items: flex-start; left: max(18px, var(--safe-left)); right: auto; padding: 0; }
+    #scatter-quote { padding: 2px 0; }
+    .quote-line { font-size: 16px; }
     footer {
       left: auto;
       right: max(14px, var(--safe-right));
@@ -518,6 +603,16 @@
 <main>
   <header>
     <div class="seal" aria-hidden="true">iceeeeee</div>
+    <div id="scatter-quote" aria-hidden="true">
+      <p class="quote-line">
+        <span class="q-word" style="--i:0">I</span>
+        <span class="q-word" style="--i:1">only</span>
+        <span class="q-word" style="--i:2">have</span>
+        <span class="q-word" style="--i:3">eyes</span>
+        <span class="q-word" style="--i:4">for</span>
+        <span class="q-word" style="--i:5">you</span>
+      </p>
+    </div>
   </header>
   <canvas id="scene" tabindex="0" aria-label="3D粒子圣诞树，散开后漂浮28张回忆照片，可点击或手势捏合抓取并随机播放音频"></canvas>
 
@@ -548,6 +643,18 @@
         </svg>
         <span id="scatter-label">散开星海</span>
       </button>
+      <button id="bgm-btn" type="button" aria-pressed="true" title="圣诞背景音乐 (Jingle Bells)" aria-label="开关圣诞背景音乐">
+        <svg id="bgm-icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18V5l12-2v13"/>
+          <circle cx="6" cy="18" r="3"/>
+          <circle cx="18" cy="16" r="3"/>
+        </svg>
+        <svg id="bgm-icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+          <path d="M9 18V5l12-2v10"/>
+          <circle cx="6" cy="18" r="3"/>
+          <path d="m2 2 20 20"/>
+        </svg>
+      </button>
       <button id="color" type="button" title="切换灯色" aria-label="切换灯色，当前为暖金星海">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 18h6m-5 4h4m-2-20a7 7 0 0 0-4.4 12.4c.7.6 1.4 1.5 1.4 2.6h6c0-1.1.7-2 1.4-2.6A7 7 0 0 0 12 2z"/>
@@ -559,7 +666,7 @@
         </svg>
       </button>
     </div>
-    <p id="status" role="status">单指拖动旋转 · 散开圣诞树探索漂浮照片</p>
+    <p id="status" role="status">轻触屏幕开启圣诞音乐 · 散开圣诞树探索漂浮照片</p>
   </footer>
 </main>
 
@@ -681,10 +788,14 @@
   const canvas = document.querySelector("#scene");
   const ctx = canvas.getContext("2d", { alpha: false });
   const statusEl = document.querySelector("#status");
+  const scatterQuoteEl = document.querySelector("#scatter-quote");
   const cameraBtn = document.querySelector("#camera");
   const cameraLabel = document.querySelector("#camera-label");
   const scatterBtn = document.querySelector("#scatter-btn");
   const scatterLabel = document.querySelector("#scatter-label");
+  const bgmBtn = document.querySelector("#bgm-btn");
+  const bgmIconOn = document.querySelector("#bgm-icon-on");
+  const bgmIconOff = document.querySelector("#bgm-icon-off");
   const colorBtn = document.querySelector("#color");
   const resetBtn = document.querySelector("#reset");
   const previewWrap = document.querySelector("#preview-wrap");
@@ -1018,10 +1129,10 @@
     const hx = Math.cos(hAngle) * hr;
     const hz = Math.sin(hAngle) * hr;
 
-    // Scattered 3D constellation: balanced layered orbits around center
+    // Scattered 3D constellation: balanced layered orbits with sky-dome breathing room for the quote
     const shell = idx % 3;
     const yNorm = 1 - 2 * t; // +1 top to -1 bottom
-    const sy = -yNorm * 195 + (rand() - 0.5) * 26;
+    const sy = -yNorm * 176 + 18 + (rand() - 0.5) * 24;
     const ringProfile = Math.sqrt(Math.max(0.24, 1 - yNorm * yNorm * 0.62));
     const baseOrbitR = shell === 0 ? 152 : shell === 1 ? 205 : 250;
     const orbitR = baseOrbitR * ringProfile + (rand() - 0.5) * 18;
@@ -1069,8 +1180,121 @@
   }
 
   // =========================================================
-  // Audio Shuffle Bag & iOS Safari Unlock Engine
+  // Christmas BGM (Jingle Bells) & Photo Audio Shuffle Engine
   // =========================================================
+  const BGM_SRC = "assets/audio/bgm-jingle-bells.mp3";
+  const BGM_TARGET_VOL = 0.52;
+  const bgmEl = new Audio(BGM_SRC);
+  bgmEl.loop = true;
+  bgmEl.preload = "auto";
+  bgmEl.volume = BGM_TARGET_VOL;
+  bgmEl.playsInline = true;
+  bgmEl.setAttribute("playsinline", "");
+  bgmEl.setAttribute("webkit-playsinline", "");
+
+  let bgmEnabled = true;
+  let bgmFadeRaf = 0;
+
+  function syncBgmUI() {
+    const playing = !bgmEl.paused && !bgmEl.ended;
+    bgmBtn.setAttribute("aria-pressed", String(bgmEnabled));
+    bgmBtn.classList.toggle("is-playing", bgmEnabled && playing);
+    bgmIconOn.hidden = !bgmEnabled;
+    bgmIconOff.hidden = bgmEnabled;
+    bgmBtn.setAttribute("aria-label", bgmEnabled ? "静音圣诞背景音乐" : "开启圣诞背景音乐");
+  }
+
+  function fadeBgmVolume(fromVol, toVol, durationMs) {
+    cancelAnimationFrame(bgmFadeRaf);
+    const start = performance.now();
+    try { bgmEl.volume = clamp(fromVol, 0, 1); } catch {}
+    function step(now) {
+      const t = clamp((now - start) / Math.max(1, durationMs), 0, 1);
+      try { bgmEl.volume = clamp(lerp(fromVol, toVol, t), 0, 1); } catch {}
+      if (t < 1 && !bgmEl.paused) {
+        bgmFadeRaf = requestAnimationFrame(step);
+      }
+    }
+    bgmFadeRaf = requestAnimationFrame(step);
+  }
+
+  function startBgm(fadeIn = true) {
+    if (!bgmEnabled || modalOpen) return;
+    cancelAnimationFrame(bgmFadeRaf);
+    if (fadeIn) {
+      try { bgmEl.volume = 0.05; } catch {}
+    } else {
+      try { bgmEl.volume = BGM_TARGET_VOL; } catch {}
+    }
+    const p = bgmEl.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        if (modalOpen || !bgmEnabled) {
+          bgmEl.pause();
+          syncBgmUI();
+          return;
+        }
+        if (fadeIn) fadeBgmVolume(0.05, BGM_TARGET_VOL, 550);
+        syncBgmUI();
+        if (!session && statusEl.textContent.startsWith("轻触屏幕开启圣诞音乐")) {
+          setStatus(targetDispersion > 0.5
+            ? "星海已散开 · 点任意照片查看并听留声"
+            : "♪ Jingle Bells · 单指拖动旋转或散开看照片");
+        }
+      }).catch(() => {
+        syncBgmUI();
+      });
+    } else {
+      syncBgmUI();
+    }
+  }
+
+  function pauseBgmForPhoto() {
+    cancelAnimationFrame(bgmFadeRaf);
+    if (!bgmEl.paused) {
+      bgmEl.pause();
+    }
+    syncBgmUI();
+  }
+
+  function resumeBgmIfAllowed() {
+    if (bgmEnabled && !modalOpen && !document.hidden) {
+      startBgm(true);
+    } else {
+      syncBgmUI();
+    }
+  }
+
+  bgmEl.addEventListener("play", syncBgmUI);
+  bgmEl.addEventListener("pause", syncBgmUI);
+  syncBgmUI();
+
+  bgmBtn.addEventListener("click", () => {
+    unlockAudio();
+    if (bgmEnabled && (!bgmEl.paused || modalOpen)) {
+      bgmEnabled = false;
+      cancelAnimationFrame(bgmFadeRaf);
+      bgmEl.pause();
+      syncBgmUI();
+      if (!session) setStatus("圣诞背景音乐已静音 · 再点音符可重新开启");
+    } else {
+      bgmEnabled = true;
+      syncBgmUI();
+      if (!modalOpen) {
+        startBgm(false);
+        if (!session) setStatus("♪ Jingle Bells 已开启 · 散开圣诞树探索漂浮照片");
+      }
+    }
+  });
+
+  function handleFirstGesture(e) {
+    if (e.target && e.target.closest && e.target.closest("#bgm-btn")) return;
+    unlockAudio();
+    if (bgmEnabled && !modalOpen && bgmEl.paused) {
+      startBgm(true);
+    }
+  }
+
   const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
   const audioEl = new Audio();
   audioEl.preload = "auto";
@@ -1295,7 +1519,8 @@
     modalCard.style.transform = "";
     modalCard.style.opacity = "";
 
-    // Synchronously start random track (critical for iOS Safari autoplay)
+    // Pause Jingle Bells BGM immediately and start random photo track synchronously (iOS Safari safe)
+    pauseBgmForPhoto();
     playRandomTrack();
   }
 
@@ -1308,6 +1533,7 @@
     fistCloseBar.classList.remove("is-visible");
     fistFill.style.width = "0%";
     stopAudio();
+    resumeBgmIfAllowed();
     // Brief grace window after closing via gesture so tree doesn't collapse immediately
     gestureCloseGraceUntil = performance.now() + 950;
   }
@@ -1371,6 +1597,28 @@
     phase: rand() * Math.PI * 2
   }));
 
+  const quoteDust = Array.from({ length: 24 }, () => ({
+    u: rand() * 2 - 1, // -1..1 horizontal spread around quote
+    v: rand() * 2 - 1, // -1..1 vertical spread around quote
+    size: lerp(4.5, 11.5, rand()),
+    speed: lerp(0.7, 1.8, rand()),
+    driftX: lerp(-10, 10, rand()),
+    driftY: lerp(-8, -18, rand()),
+    phase: rand() * Math.PI * 2
+  }));
+  let quoteVisible = false;
+  let quoteCenterY = 74;
+  let quoteHalfW = 125;
+
+  function measureQuoteBox() {
+    if (!scatterQuoteEl) return;
+    const r = scatterQuoteEl.getBoundingClientRect();
+    if (r.height > 0) {
+      quoteCenterY = r.top + r.height * 0.5;
+      quoteHalfW = Math.max(95, Math.min(165, r.width * 0.52));
+    }
+  }
+
   let width = 1;
   let height = 1;
   let dpr = 1;
@@ -1381,6 +1629,7 @@
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
+    measureQuoteBox();
   }
   if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
   window.addEventListener("resize", resize);
@@ -1797,6 +2046,36 @@
 
         ctx.restore();
       }
+    }
+
+    // 2.5 Sky-Dome Stardust around "I only have eyes for you"
+    if (!quoteVisible && dispersion > 0.44) {
+      quoteVisible = true;
+      scatterQuoteEl.classList.add("is-visible");
+      measureQuoteBox();
+    } else if (quoteVisible && dispersion < 0.34) {
+      quoteVisible = false;
+      scatterQuoteEl.classList.remove("is-visible");
+    }
+
+    const quoteAura = smoothstep(0.36, 0.85, dispersion);
+    if (quoteAura > 0.02 && !modalOpen) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const dustSprite = getGlowSprite(theme.accent, true);
+      const softSprite = getGlowSprite(theme.star[0], false);
+      for (let i = 0; i < quoteDust.length; i++) {
+        const d = quoteDust[i];
+        const cycle = (animTime * 0.22 * d.speed + d.phase) % 1;
+        const life = Math.sin(cycle * Math.PI);
+        const dx = width * 0.5 + d.u * (quoteHalfW + 18) + Math.sin(animTime * d.speed + d.phase) * d.driftX;
+        const dy = quoteCenterY + d.v * 20 + cycle * d.driftY;
+        const twinkle = 0.45 + 0.55 * Math.sin(animTime * (2.2 + d.speed) + d.phase);
+        const sz = d.size * (0.75 + 0.35 * life);
+        ctx.globalAlpha = clamp(quoteAura * life * twinkle * 0.78, 0, 0.85);
+        ctx.drawImage(i % 3 === 0 ? softSprite : dustSprite, dx - sz * 0.5, dy - sz * 0.5, sz, sz);
+      }
+      ctx.restore();
     }
 
     // 3. Gesture Starlight Reticle
@@ -2374,15 +2653,23 @@
     else startCamera();
   });
 
+  // Attempt soft autoplay after all state is initialized; on iPhone Safari starts on first tap
+  window.addEventListener("pointerdown", handleFirstGesture, { passive: true });
+  startBgm(true);
+
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       if (session) stopCamera();
       if (!audioEl.paused) audioEl.pause();
+      if (!bgmEl.paused) bgmEl.pause();
+    } else if (!modalOpen && bgmEnabled) {
+      resumeBgmIfAllowed();
     }
   });
   window.addEventListener("pagehide", () => {
     if (session) stopCamera();
     audioEl.pause();
+    bgmEl.pause();
   });
 })();
 </script>
